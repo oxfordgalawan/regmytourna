@@ -8,6 +8,10 @@ Tournament registration and management platform for pickleball (multi-sport read
 - Supabase (Postgres, Auth, RLS)
 - PayMongo · Challonge API v2.1 · Resend
 
+## Security
+
+See [docs/pre-launch-security.md](docs/pre-launch-security.md) for the production checklist (RPC grants, rate limits, Supabase Auth settings).
+
 ## Local setup
 
 1. **Clone and install**

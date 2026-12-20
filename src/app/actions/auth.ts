@@ -14,13 +14,21 @@ import { acceptSubstitution, findSubstitution } from "@/lib/registrations/team-c
 import { parsePhilippineMobileRequired } from "@/lib/validations/phone";
 import { joinPersonName } from "@/lib/validations/person-name";
 import { linkOrganizerGuestEntriesByEmail } from "@/lib/registrations/manual-entry-link";
+import { getClientIp } from "@/lib/security/client-ip";
+import { rateLimit, rateLimitMessage } from "@/lib/security/rate-limit";
 
 // Platform role (super_admin) is set only via service role — never via signup.
+
+const AUTH_LIMIT = 12;
+const AUTH_WINDOW_MS = 15 * 60 * 1000;
 
 export async function signInWithPassword(formData: FormData) {
   if (!isSupabaseConfigured()) {
     return { error: "Supabase is not configured. See README for setup." };
   }
+  const ip = await getClientIp();
+  const rl = rateLimit(`auth:sign-in:${ip}`, AUTH_LIMIT, AUTH_WINDOW_MS);
+  if (!rl.ok) return { error: rateLimitMessage(rl.retryAfterSec) };
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
   const embedded = formData.get("embedded") === "1";
@@ -40,6 +48,9 @@ export async function signUp(formData: FormData) {
   if (!isSupabaseConfigured()) {
     return { error: "Supabase is not configured. See README for setup." };
   }
+  const ip = await getClientIp();
+  const rl = rateLimit(`auth:sign-up:${ip}`, 6, AUTH_WINDOW_MS);
+  if (!rl.ok) return { error: rateLimitMessage(rl.retryAfterSec) };
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
   const nameJoined = joinPersonName(
@@ -147,6 +158,9 @@ export async function requestPasswordReset(formData: FormData) {
   if (!isSupabaseConfigured()) {
     return { error: "Supabase is not configured." };
   }
+  const ip = await getClientIp();
+  const rl = rateLimit(`auth:password-reset:${ip}`, 5, AUTH_WINDOW_MS);
+  if (!rl.ok) return { error: rateLimitMessage(rl.retryAfterSec) };
   const parsed = forgotPasswordSchema.safeParse({
     email: String(formData.get("email") ?? "").trim(),
   });

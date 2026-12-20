@@ -10,12 +10,18 @@ import { sendRegistrationEmail } from "@/lib/email/send";
 import { withdrawalReviewedEmail } from "@/lib/email/wallet-email";
 import { paymongoWalletConfigured } from "@/lib/services/paymongo/paymongo-env";
 import { sendPaymongoWithdrawalPayout } from "@/lib/wallet/paymongo-withdrawal-payout";
+import { getClientIp } from "@/lib/security/client-ip";
+import { rateLimit, rateLimitMessage } from "@/lib/security/rate-limit";
 
 export async function requestWalletWithdrawal(input: {
   amountCents: number;
   payoutMethodId: string;
 }) {
   const user = await requireUser();
+  const ip = await getClientIp();
+  const rl = rateLimit(`wallet:withdraw:${user.id}:${ip}`, 8, 60 * 60 * 1000);
+  if (!rl.ok) return { error: rateLimitMessage(rl.retryAfterSec) };
+
   const supabase = await createClient();
 
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
