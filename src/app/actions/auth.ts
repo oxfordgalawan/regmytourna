@@ -16,6 +16,7 @@ import { joinPersonName } from "@/lib/validations/person-name";
 import { linkOrganizerGuestEntriesByEmail } from "@/lib/registrations/manual-entry-link";
 import { getClientIp } from "@/lib/security/client-ip";
 import { rateLimit, rateLimitMessage } from "@/lib/security/rate-limit";
+import { isLoginTauntEmail } from "@/lib/security/blocked-login-taunt";
 
 // Platform role (super_admin) is set only via service role — never via signup.
 
@@ -23,20 +24,29 @@ const AUTH_LIMIT = 12;
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 
 export async function signInWithPassword(formData: FormData) {
+  const email = String(formData.get("email") ?? "");
+  if (isLoginTauntEmail(email)) {
+    return { taunt: true as const };
+  }
+
   if (!isSupabaseConfigured()) {
     return { error: "Supabase is not configured. See README for setup." };
   }
   const ip = await getClientIp();
   const rl = rateLimit(`auth:sign-in:${ip}`, AUTH_LIMIT, AUTH_WINDOW_MS);
   if (!rl.ok) return { error: rateLimitMessage(rl.retryAfterSec) };
-  const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
   const embedded = formData.get("embedded") === "1";
   const next = sanitizeNext(String(formData.get("next") ?? ""));
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: error.message };
+  if (error) {
+    if (isLoginTauntEmail(email)) {
+      return { taunt: true as const };
+    }
+    return { error: error.message };
+  }
   const user = data.user;
   if (!user) return { error: "Sign in failed" };
   await linkOrganizerGuestEntriesByEmail(user.id, email).catch(() => undefined);

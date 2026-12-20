@@ -16,6 +16,8 @@ type ErrorState = {
   open: boolean;
   message: string;
   title: string;
+  /** No warning icon — used for fixed messaging only. */
+  plain?: boolean;
 };
 
 const DEFAULT_TITLE = "Something went wrong";
@@ -34,7 +36,14 @@ export function showError(message: string, options?: { title?: string }) {
     open: true,
     message: text || "An unexpected error occurred.",
     title: options?.title ?? DEFAULT_TITLE,
+    plain: false,
   });
+}
+
+/** Centered message-only modal (no “Couldn’t log you in” chrome). */
+export function showPlainDialog(message: string) {
+  const text = message.trim() || "—";
+  emit({ open: true, message: text, title: text, plain: true });
 }
 
 function dismissError() {
@@ -46,12 +55,14 @@ export function ErrorDialogProvider() {
   const [open, setOpen] = useState(state.open);
   const [message, setMessage] = useState(state.message);
   const [title, setTitle] = useState(state.title);
+  const [plain, setPlain] = useState(Boolean(state.plain));
 
   useEffect(() => {
     const sync = (next: ErrorState) => {
       setOpen(next.open);
       setMessage(next.message);
       setTitle(next.title);
+      setPlain(Boolean(next.plain));
     };
     listeners.add(sync);
     sync(state);
@@ -69,17 +80,24 @@ export function ErrorDialogProvider() {
     >
       <DialogContent className="sm:max-w-md" showCloseButton={false} role="alertdialog">
         <DialogHeader>
-          <div className="flex items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-rust/15 text-rust">
-              <TriangleAlert className="size-5" aria-hidden />
-            </span>
-            <div className="min-w-0 flex-1 pt-0.5">
-              <DialogTitle className="text-left text-lg text-bone">{title}</DialogTitle>
-              <DialogDescription className="mt-2 text-left break-words text-muted-foreground">
-                {message}
-              </DialogDescription>
+          {plain ? (
+            <div className="py-2 text-center">
+              <DialogTitle className="text-2xl font-semibold text-bone">{title}</DialogTitle>
+              <DialogDescription className="sr-only">{message}</DialogDescription>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-start gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-rust/15 text-rust">
+                <TriangleAlert className="size-5" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1 pt-0.5">
+                <DialogTitle className="text-left text-lg text-bone">{title}</DialogTitle>
+                <DialogDescription className="mt-2 text-left break-words text-muted-foreground">
+                  {message}
+                </DialogDescription>
+              </div>
+            </div>
+          )}
         </DialogHeader>
         <DialogFooter className="border-t-0 bg-transparent sm:justify-end">
           <Button type="button" onClick={dismissError}>

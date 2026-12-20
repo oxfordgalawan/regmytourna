@@ -15,7 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { showError } from "@/lib/ui/error-dialog";
+import { showError, showPlainDialog } from "@/lib/ui/error-dialog";
+import { isLoginTauntEmail, LOGIN_TAUNT_MESSAGE } from "@/lib/security/blocked-login-taunt";
 
 /** Supabase's sign-in messages, in plain words. */
 function friendlyAuthError(message: string) {
@@ -54,7 +55,16 @@ export function LoginForm({
   });
   const errors = form.formState.errors;
 
+  function showTaunt() {
+    showPlainDialog(LOGIN_TAUNT_MESSAGE);
+  }
+
   async function onSubmit(values: LoginInput) {
+    if (isLoginTauntEmail(values.email)) {
+      showTaunt();
+      return;
+    }
+
     setLoading(true);
     try {
       const fd = new FormData();
@@ -63,7 +73,17 @@ export function LoginForm({
       if (embedded) fd.set("embedded", "1");
       else if (next) fd.set("next", next);
       const result = await signInWithPassword(fd);
+      if (result && "taunt" in result && result.taunt) {
+        setLoading(false);
+        showTaunt();
+        return;
+      }
       if (result?.error) {
+        if (isLoginTauntEmail(values.email)) {
+          setLoading(false);
+          showTaunt();
+          return;
+        }
         showError(friendlyAuthError(result.error), { title: "Couldn't log you in" });
         setLoading(false);
         return;
